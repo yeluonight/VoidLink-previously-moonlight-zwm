@@ -1,0 +1,66 @@
+name: unsigned-ipa
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: scheme
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import os, re, plistlib
+          proj = "VoidLink.xcodeproj"
+          text = open(f"{proj}/project.pbxproj").read()
+          m = re.search(r"(\w+) /\* VoidLink \*/ = \{\n\t\t\tisa = PBXNativeTarget;", text)
+          if not m:
+              raise SystemExit("target VoidLink not found")
+          uid = m.group(1)
+          d = f"{proj}/xcshareddata/xcschemes"
+          os.makedirs(d, exist_ok=True)
+          open(f"{d}/VoidLink.xcscheme", "w").write(f'''<?xml version="1.0" encoding="UTF-8"?>
+          <Scheme LastUpgradeVersion="1500" version="1.7">
+            <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+              <BuildActionEntries>
+                <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
+                  <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{uid}" BuildableName="Limelight.app" BlueprintName="VoidLink" ReferencedContainer="container:VoidLink.xcodeproj"/>
+                </BuildActionEntry>
+              </BuildActionEntries>
+            </BuildAction>
+            <LaunchAction buildConfiguration="Release" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES"/>
+            <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
+          </Scheme>
+          ''')
+          PY
+
+      - name: build
+        run: |
+          set -euo pipefail
+          xcodebuild -project VoidLink.xcodeproj -scheme VoidLink \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PRODUCT_BUNDLE_IDENTIFIER='com.yourname.voidlink' \
+            build
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name 'Limelight.app' -type d | head -1)
+          codesign --force --deep --sign - --timestamp=none "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/VoidLink.app
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName VoidLink' Payload/VoidLink.app/Info.plist || true
+          zip -qry VoidLink-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoidLink-unsigned
+          path: VoidLink-unsigned.ipa
+          retention-days: 14
