@@ -50,7 +50,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            PRODUCT_BUNDLE_IDENTIFIER='com.yourname.voidlink' \
+            PRODUCT_BUNDLE_IDENTIFIER='com.fuckumiru.voidlink' \
             build
           APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name 'Limelight.app' -type d | head -1)
           codesign --force --deep --sign - --timestamp=none "$APP"
