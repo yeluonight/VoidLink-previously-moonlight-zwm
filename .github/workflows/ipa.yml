@@ -52,7 +52,7 @@ jobs:
             DEVELOPMENT_TEAM="" \
             PRODUCT_BUNDLE_IDENTIFIER='com.fuckumiru.voidlink' \
             build
-          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name 'Limelight.app' -type d | head -1)
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name 'VoidLink.app' -type d | head -1)
           codesign --force --deep --sign - --timestamp=none "$APP"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/VoidLink.app
